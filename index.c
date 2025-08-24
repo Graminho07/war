@@ -9,6 +9,7 @@ struct Territorio {
     int tropas;
 };
 
+// ===== Funções auxiliares =====
 void limparBuffer() {
     int c;
     while ((c = getchar()) != '\n' && c != EOF);
@@ -54,6 +55,53 @@ void atacar(struct Territorio* atacante, struct Territorio* defensor) {
     getchar();
 }
 
+// ===== Sistema de Missões =====
+
+// Sorteia uma missão e copia para o jogador
+void atribuirMissao(char* destino, char* missoes[], int totalMissoes) {
+    int sorteio = rand() % totalMissoes;
+    strcpy(destino, missoes[sorteio]);
+}
+
+// Exibe a missão no início do jogo
+void exibirMissao(const char* missao, int jogador) {
+    printf("\nJogador %d, sua missão é: %s\n", jogador, missao);
+}
+
+// Verifica se missão foi cumprida (versão simplificada)
+int verificarMissao(char* missao, struct Territorio* mapa, int tamanho, const char* corJogador) {
+    if (strcmp(missao, "Conquistar 2 territorios") == 0) {
+        int conquistados = 0;
+        for (int i = 0; i < tamanho; i++) {
+            if (strcmp(mapa[i].cor, corJogador) == 0) {
+                conquistados++;
+            }
+        }
+        return conquistados >= 2;
+    }
+
+    if (strcmp(missao, "Eliminar cor vermelha") == 0) {
+        for (int i = 0; i < tamanho; i++) {
+            if (strcmp(mapa[i].cor, "vermelha") == 0) {
+                return 0; // ainda existe vermelho
+            }
+        }
+        return 1; // eliminado
+    }
+
+    // Missões genéricas ainda não implementadas
+    return 0;
+}
+
+// Libera memória
+void liberarMemoria(struct Territorio* territorios, char** missoesJogadores, int numJogadores) {
+    free(territorios);
+    for (int i = 0; i < numJogadores; i++) {
+        free(missoesJogadores[i]);
+    }
+    free(missoesJogadores);
+}
+
 int main() {
     srand(time(NULL));
     int total;
@@ -64,13 +112,34 @@ int main() {
     limparBuffer();
 
     struct Territorio* territorios = (struct Territorio*) calloc(total, sizeof(struct Territorio));
-
     if (territorios == NULL) {
         printf("Erro ao alocar memoria!\n");
         return 1;
     }
 
+    // Missoes predefinidas
+    char* missoesDisponiveis[] = {
+        "Conquistar 2 territorios",
+        "Eliminar cor vermelha",
+        "Manter pelo menos 3 tropas em um territorio",
+        "Conquistar um territorio azul",
+        "Eliminar todas as tropas de um adversario"
+    };
+    int totalMissoes = 5;
+
+    // Jogadores
+    int numJogadores = 2;
+    char** missoesJogadores = (char**) malloc(numJogadores * sizeof(char*));
+    char coresJogadores[2][10] = {"azul", "vermelha"}; // simplificação
+
+    for (int i = 0; i < numJogadores; i++) {
+        missoesJogadores[i] = (char*) malloc(100 * sizeof(char));
+        atribuirMissao(missoesJogadores[i], missoesDisponiveis, totalMissoes);
+        exibirMissao(missoesJogadores[i], i + 1);
+    }
+
     int cadastrados = 0;
+    int vencedor = -1;
 
     do {
         printf("\nBem vindo ao War! Digite:\n");
@@ -102,7 +171,7 @@ int main() {
                     cadastrados++;
                     printf("\nTerritorio cadastrado com sucesso!\n");
                 } else {
-                    printf("\nLimite de territórios atingido!\n");
+                    printf("\nLimite de territorios atingido!\n");
                 }
                 printf("\nPressione enter para continuar: ");
                 getchar();
@@ -135,6 +204,13 @@ int main() {
                         getchar();
                     }
                 }
+
+                // Verificação de missões após cada jogada
+                for (int j = 0; j < numJogadores; j++) {
+                    if (verificarMissao(missoesJogadores[j], territorios, cadastrados, coresJogadores[j])) {
+                        vencedor = j;
+                    }
+                }
                 break;
 
             case 0:
@@ -145,8 +221,13 @@ int main() {
                 printf("\nOpcao invalida!\n");
         }
 
+        if (vencedor != -1) {
+            printf("\n🎉 Jogador %d venceu cumprindo sua missão: %s\n", vencedor + 1, missoesJogadores[vencedor]);
+            break;
+        }
+
     } while (opcao != 0);
 
-    free(territorios);
+    liberarMemoria(territorios, missoesJogadores, numJogadores);
     return 0;
 }
